@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hushtype — Rime Frost &amp; Open-Source Modifications</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+code { font-size: 14px; overflow-wrap: anywhere; }
+pre { overflow-x: auto; padding: 12px 14px; border: 1px solid var(--rule); border-radius: 8px; font-size: 13.5px; line-height: 1.5; }
+pre code { overflow-wrap: normal; }
+</style>
+</head>
+<body>
+<main>
+<h1>Rime Frost &amp; Open-Source Modifications</h1>
+<p class="muted">Hushtype for iPhone · GPL-3.0 &amp; LGPL-3.0 Source Disclosure</p>
+
+<p>Hushtype’s built-in Chinese pinyin keyboard uses the <strong>Rime Frost</strong> schema and dictionaries (derived from <strong>Rime Ice</strong>, licensed under the <strong>GNU GPL-3.0</strong>) together with next-word suggestion data (<code>predict.db</code>) generated from <strong>rime-essay</strong> and <strong>rime-octagram-data</strong> (licensed under the <strong>GNU LGPL-3.0</strong>). These dictionaries, schemas, Lua scripts, OpenCC tables and derived data files are distributed as standalone data and configuration resources loaded at runtime by the <strong>BSD 3-Clause</strong> <code>librime</code> input engine. Hushtype’s own Swift and UIKit application and keyboard code is separate from these GPL-3.0 and LGPL-3.0 data resources.</p>
+
+<p>This page documents every upstream commit, every modification Hushtype makes to Rime Frost data and to the underlying <code>librime</code> / <code>librime-lua</code> / Lua / OpenCC C++ engine, and provides a standalone modifications package so anyone can reproduce them without access to Hushtype’s private repository.</p>
+
+<h2>Upstream sources &amp; pinned versions</h2>
+<table>
+<tr><th>Component</th><th>Upstream repository &amp; commit</th><th>License</th></tr>
+<tr>
+  <td>Rime Frost</td>
+  <td><a href="https://github.com/gaboolic/rime-frost">github.com/gaboolic/rime-frost</a><br><code>328ded2ac3978c0a2b56c18b9d7ec05dd8b18130</code></td>
+  <td>GPL-3.0</td>
+</tr>
+<tr>
+  <td>Rime Ice</td>
+  <td><a href="https://github.com/iDvel/rime-ice">github.com/iDvel/rime-ice</a><br><code>af2480b</code> (base of Rime Frost)</td>
+  <td>GPL-3.0</td>
+</tr>
+<tr>
+  <td>rime-essay</td>
+  <td><a href="https://github.com/rime/rime-essay">github.com/rime/rime-essay</a><br><code>054920d</code> (<code>054920de4f54c9e5994276a96a4fc2a35cb51aa3</code>)</td>
+  <td>LGPL-3.0</td>
+</tr>
+<tr>
+  <td>rime-octagram-data</td>
+  <td><a href="https://github.com/lotem/rime-octagram-data">github.com/lotem/rime-octagram-data</a><br><code>hans</code> branch, <code>f8ce3b5</code> (<code>f8ce3b534733e489a8470a7c2adf5a154e8ea069</code>; build-time source for <code>predict.db</code>, not bundled)</td>
+  <td>LGPL-3.0</td>
+</tr>
+<tr>
+  <td>rime-base-shared-support</td>
+  <td><a href="https://github.com/imfuxiao/rime-base-shared-support">github.com/imfuxiao/rime-base-shared-support</a><br><code>e1d048b9</code></td>
+  <td>MIT</td>
+</tr>
+<tr>
+  <td>librime</td>
+  <td><a href="https://github.com/rime/librime">github.com/rime/librime</a><br>v1.18.0, <code>1c0a468e</code> (<code>1c0a468e7fff2b2763400abe1e892ed66d08b00e</code>; with <code>librime-octagram</code> <code>57d18b9f</code> &amp; <code>librime-predict</code> <code>920bd41e</code>)</td>
+  <td>BSD-3-Clause</td>
+</tr>
+<tr>
+  <td>librime-lua</td>
+  <td><a href="https://github.com/hchunhui/librime-lua">github.com/hchunhui/librime-lua</a><br><code>40a92178</code> (<code>40a921789af817afbd8691a2f2a08b63812f1cc0</code>)</td>
+  <td>BSD-3-Clause</td>
+</tr>
+<tr>
+  <td>Lua</td>
+  <td><a href="https://www.lua.org/">lua.org</a> (via <code>librime-lua</code> <code>thirdparty</code>)<br>v5.4.9, <code>9e5bb71d</code> (<code>9e5bb71db1544913f8005dadc3df8439c00d08b7</code>)</td>
+  <td>MIT</td>
+</tr>
+<tr>
+  <td>OpenCC</td>
+  <td><a href="https://github.com/BYVoid/OpenCC">github.com/BYVoid/OpenCC</a><br>v1.4.2, <code>025f371d</code> (<code>025f371dc76b598d77384fbdab90c937471844d8</code>)</td>
+  <td>Apache-2.0</td>
+</tr>
+<tr>
+  <td>XSIME Lua Sandbox</td>
+  <td>Design reference (© 2026 scholay) for <code>librime-lua-sandbox.patch</code></td>
+  <td>Apache-2.0 / MIT</td>
+</tr>
+</table>
+
+<h2>Modifications to Rime Frost data</h2>
+<ol>
+<li><strong>Build trimming.</strong> Excludes <code>cn_dicts/tencent.dict.yaml</code> and deploys only the 4 built-in schemas: Full Pinyin (<code>rime_frost</code>), 9-Key (<code>rime_frost_t9</code>), Xiaohe Shuangpin (<code>rime_frost_double_pinyin_flypy</code>), and Ziranma Shuangpin (<code>rime_frost_double_pinyin</code>).</li>
+<li><strong>Schema patches (<code>default.custom.yaml</code> and four <code>&lt;schema&gt;.custom.yaml</code> files).</strong> Wires in <code>librime-predict</code> (<code>predict.db</code>, off by default via <code>reset: 0</code> and toggled at runtime); optionally adds 7 bidirectional fuzzy-pinyin pairs (<code>z</code>/<code>zh</code>, <code>c</code>/<code>ch</code>, <code>s</code>/<code>sh</code>, <code>n</code>/<code>l</code>, <code>an</code>/<code>ang</code>, <code>en</code>/<code>eng</code>, <code>in</code>/<code>ing</code>) to <code>speller/algebra</code> (appended for Full Pinyin, prepended via <code>@before 00</code>–<code>13</code> for Shuangpin and 9-Key); enables <code>translator/enable_correction: true</code> on 26-key Full Pinyin and disables <code>u</code>-prefixed radical reverse lookup (removing <code>affix_segmentor@radical_lookup</code>, <code>recognizer/patterns/radical_lookup</code>, <code>table_translator@radical_lookup</code>, <code>reverse_lookup_filter@radical_reverse_lookup</code> and the unused <code>radical_pinyin</code> dependency while preserving <code>v</code>/<code>V</code>, <code>U</code>, <code>R</code>, <code>N</code> prefixes and Shuangpin <code>uU</code> radical lookup); on 9-Key (<code>rime_frost_t9</code>), replaces <code>t9_processor</code> at <code>@0</code> with <code>predictor</code>, removes <code>melt_eng_t9</code> and <code>custom_phrase</code>, and explicitly sets <code>translator/enable_correction: false</code>; appends <code>prediction</code> to <code>traditionalize/tags/+</code>; and sets <code>emoji/opencc_config</code> to <code>hushtype_emoji.json</code>.</li>
+<li><strong>Two added runtime files.</strong> <code>lua/hushtype_traditional_prediction.lua</code> converts committed Traditional Chinese text back to Simplified Chinese via OpenCC <code>t2s.json</code> so <code>librime-predict</code> can query <code>predict.db</code> when Traditional mode is on; <code>opencc/hushtype_emoji.json</code> loads only Rime Frost’s <code>emoji.txt</code> (omitting <code>others.txt</code>).</li>
+<li><strong>iOS code-signing hygiene.</strong> Replaces the leading <code>#!</code> shebang on line 1 of <code>lua/cold_word_drop/debugtool.lua</code> with <code>--</code> (preserving line numbers) and strips executable permission bits from bundled Rime data files.</li>
+</ol>
+
+<h2>C++ engine patches (<code>librime</code>, <code>librime-lua</code>, Lua &amp; OpenCC)</h2>
+<p>Hushtype applies 9 reversible patches to <code>librime</code> 1.18.0, <code>librime-lua</code>, Lua 5.4.9 and OpenCC 1.4.2 (matching <code>Packages/HushtypeCore/Vendor/librime.VERSION</code>):</p>
+<table>
+<tr><th>Patch</th><th>Purpose &amp; SHA-256</th></tr>
+<tr>
+  <td><code>librime-no-logging.patch</code></td>
+  <td>Backports upstream <code>1e3ac195f8</code> (<code>#include &lt;rime_api.h&gt;</code> in <code>candidate.h</code>) so <code>librime</code> builds with <code>ENABLE_LOGGING=OFF</code>.<br><code>4800d887bceeb9716f79bd0821a3e3def88f9e4b2e654cb46d83fb58aba9235b</code></td>
+</tr>
+<tr>
+  <td><code>librime-typo-correction.patch</code></td>
+  <td>Feeds per-key touch alternatives and costs from the keyboard into <code>librime</code> correction (<code>dict/hushtype_taps.h</code>, <code>corrector.cc</code>, <code>syllabifier.cc</code>, <code>script_translator.cc</code>, <code>dictionary.cc</code>, <code>user_dictionary.{h,cc}</code>), with literal-spelling protection, sentence-building interleaving, 4+ syllable penalty and user-dictionary correction weight cap.<br><code>ff83b1583b01bd6dad1347939663705fd320ce8e21d5f9e2dc40b1af5663c012</code></td>
+</tr>
+<tr>
+  <td><code>librime-latency.patch</code></td>
+  <td>Per-keystroke main-dictionary node lookup cache (<code>dict/table.{h,cc}</code>, <code>dict/hushtype_latency.{h,cc}</code>) so each syllable is resolved once per keystroke.<br><code>d146e5c7f44c0f1d58850bcaf55903fe65fd0904b1b38ee1db29e5920fdb21eb</code></td>
+</tr>
+<tr>
+  <td><code>librime-commit-spelling.patch</code></td>
+  <td>Read-only export of canonical pinyin spellings for committed candidates to support on-device touch-landing calibration without changing candidate ranking or learning.<br><code>85df3582eda48c4bbaccf56df81d70d4abc8d838ae6112f63853d296f44a310b</code></td>
+</tr>
+<tr>
+  <td><code>librime-table-remap-fix.patch</code></td>
+  <td>Fixes a <code>SIGBUS</code> in <code>Table::OnBuildFinish</code> / <code>BeginBuild</code> / <code>Build</code> after <code>MappedFile::Allocate</code> triggers a <code>Resize</code> remap that invalidates cached <code>metadata_</code> pointers.<br><code>626fa5c04a53524eb94fce54c0fd7f1582aeae0c7e19641b31ab5fc3ec7cd58b</code></td>
+</tr>
+<tr>
+  <td><code>librime-candidate-meta.patch</code></td>
+  <td>Caches correction flags and costs on <code>Phrase</code>, exports candidate metadata via <code>gear/hushtype_candidate.{h,cc}</code>, and adds <code>Context::DiscardRecentSession</code> / <code>hushtype_revert_recent_commit</code> so immediate backspace rolls back user-dictionary learning even when <code>librime-predict</code> is enabled.<br><code>c542b998b6f2cb8ded4922907c6753b0647a1779fa0bc277284c81cc31ad3e96</code></td>
+</tr>
+<tr>
+  <td><code>librime-lua-sandbox.patch</code></td>
+  <td>Lua sandbox and throttling for <code>librime-lua</code>: non-<code>thread_local</code> VM state, all-coroutine hooks, 24 MiB memory cap, dual init/per-keystroke instruction and time budgets, Lua-disabled passthrough, recursive OpenCC path checks and <code>boost::regex</code> length limits.<br><code>c29f384c6ccd5295ecc268f4ecea368826b7f2e25efedba17ff91f169456def1</code></td>
+</tr>
+<tr>
+  <td><code>lua-sandbox.patch</code></td>
+  <td>Lua 5.4.9 hardening: strips <code>_dlopen</code>, <code>_dlsym</code>, <code>_popen</code>, <code>_system</code>, binary bytecode loading and <code>stdin</code>; confines file I/O with symlink checks; rechecks budgets across <code>pcall</code> and user coroutines.<br><code>373cefd0cdc2c774a0b3d4c18bb5ff2162419142091fa5693c2b37bfa1b5e2df</code></td>
+</tr>
+<tr>
+  <td><code>opencc-no-dlopen.patch</code></td>
+  <td>Disables <code>dlopen</code>/<code>dlsym</code>/<code>dlclose</code>/<code>dladdr</code> in OpenCC 1.4.2 <code>PluginSegmentation.cpp</code>, permitting built-in <code>mmseg</code> segmentation only.<br><code>0447950c5401c7d7fd2a79b26b00eb3f7be1f04a187899054e6a3d703deb87c5</code></td>
+</tr>
+</table>
+
+<h2>Download modifications package</h2>
+<p>Download the complete, deterministically built modifications archive: <a href="hushtype-rime-modifications.zip">hushtype-rime-modifications.zip</a>.</p>
+<p><strong>SHA-256:</strong> <code>c8aa1858cfe3ea4ece4c7d732c8dc4790f2373b98d7c54b629178ed23c840b6f</code></p>
+<p>The archive includes Hushtype’s generated <code>derived/default.custom.yaml</code> and four <code>derived/&lt;schema&gt;.custom.yaml</code> files, <code>derived/lua/hushtype_traditional_prediction.lua</code>, <code>derived/opencc/hushtype_emoji.json</code>, all 9 C++ <code>.patch</code> files, <code>librime.VERSION</code>, <code>predict.VERSION</code>, build scripts (<code>build-librime.sh</code>, <code>build-predict-data.sh</code>, <code>build-opencc-data.sh</code>, reference <code>build-rime-data.sh</code>, and <code>scripts/predict/*</code>), <code>README-REPRODUCE.md</code>, <code>licenses/NOTICE.md</code>, and full GPL-3.0, LGPL-3.0, BSD-3, MIT and Apache-2.0 license texts.</p>
+
+<h2>Reproduce without the private repository</h2>
+<p>Unzip <code>hushtype-rime-modifications.zip</code>, then run the commands below with standard <code>git</code> and <code>rime_deployer</code> (from <code>librime</code> 1.18.0 with <code>octagram</code>, <code>predict</code> and <code>lua</code> plugins, or patched using the included patches):</p>
+<pre><code>git clone --filter=blob:none https://github.com/gaboolic/rime-frost.git rime-frost
+git -C rime-frost checkout 328ded2ac3978c0a2b56c18b9d7ec05dd8b18130
+rm -f rime-frost/cn_dicts/tencent.dict.yaml
+
+cp derived/lua/hushtype_traditional_prediction.lua rime-frost/lua/
+cp derived/opencc/hushtype_emoji.json rime-frost/opencc/
+
+mkdir -p rime-user rime-build
+cp derived/default.custom.yaml \
+   derived/rime_frost.custom.yaml \
+   derived/rime_frost_t9.custom.yaml \
+   derived/rime_frost_double_pinyin_flypy.custom.yaml \
+   derived/rime_frost_double_pinyin.custom.yaml \
+   rime-user/
+
+find rime-frost -type f -name '*.lua' -exec sed -i '' '1s/^#!.*/--/' {} +
+find rime-frost -type f -exec chmod a-x {} +
+
+rime_deployer --build rime-user rime-frost rime-build</code></pre>
+<p>See <code>README-REPRODUCE.md</code> inside the archive for the optional 7 fuzzy-pinyin pairs, reproducing LGPL-3.0 <code>predict.db</code> from <code>rime-essay</code> and <code>rime-octagram-data</code>, and applying all 9 C++ engine patches.</p>
+
+<h2>Request by email</h2>
+<p>If you prefer to receive Hushtype’s modification files, patches and build scripts directly—or have any licensing questions—email <a href="mailto:mermaid@mewmilk.com">mermaid@mewmilk.com</a> and we will send them free of charge.</p>
+
+<nav><a href="../">Hushtype Support</a> · <a href="../privacy/">Privacy Policy</a></nav>
+</main>
+</body>
+</html>
