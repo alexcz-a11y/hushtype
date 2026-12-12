@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hushtype 工具栏脚本指南 · Toolbar Scripts Guide</title>
+<meta name="description" content="Bilingual guide and API reference for Hushtype Toolbar Scripts: quickstart presets, copy-ready recipes, .hushtypescript export, permission inspector, and JavaScriptCore sandbox reference.">
+<script>
+(function () {
+  try {
+    var params = new URLSearchParams(window.location.search);
+    var qTheme = params.get("theme");
+    var saved = localStorage.getItem("ht_scripts_theme");
+    var pref = qTheme === "dark" || qTheme === "light"
+      ? qTheme
+      : (saved === "dark" || saved === "light"
+        ? saved
+        : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+    document.documentElement.setAttribute("data-theme", pref);
+  } catch (_) {}
+})();
+</script>
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<a class="skip-link" href="#main-content" id="skip-link">跳到正文</a>
+<div class="ruler-strip" aria-hidden="true">
+  <svg width="100%" height="5" preserveAspectRatio="none" focusable="false">
+    <defs>
+      <pattern id="ht-ruler-ticks" width="32" height="5" patternUnits="userSpaceOnUse">
+        <rect x="0" y="0" width="2" height="5" fill="var(--accent)"/>
+        <rect x="16" y="1" width="1" height="4" fill="var(--rule)"/>
+      </pattern>
+    </defs>
+    <rect width="100%" height="5" fill="url(#ht-ruler-ticks)"/>
+  </svg>
+</div>
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <div class="brand-group">
+      <button type="button" class="menu-btn" id="menu-open-btn" aria-label="导航目录" aria-controls="nav-rail" aria-expanded="false">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+      </button>
+      <a class="brand-link" href="../">
+        <svg viewBox="0 0 100 100" width="22" height="22" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true">
+          <circle cx="50" cy="50" r="41" stroke-width="10" stroke-dasharray="205 53" transform="rotate(-55 50 50)"/>
+          <line x1="36" y1="43" x2="36" y2="57" stroke-width="9"/>
+          <line x1="50" y1="32" x2="50" y2="68" stroke-width="9"/>
+          <line x1="64" y1="39" x2="64" y2="61" stroke-width="9"/>
+        </svg>
+        <span>Hushtype</span>
+      </a>
+      <span class="brand-sep" aria-hidden="true"></span>
+      <span class="brand-sub" id="brand-sub">工具栏脚本指南</span>
+    </div>
+
+    <div class="masthead-controls">
+      <button type="button" class="search-trigger" id="search-open-btn" aria-haspopup="dialog" aria-controls="search-dialog">
+        <span class="search-trigger-left">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
+          <span class="search-trigger-text" id="search-trigger-text">搜索变量、函数、配方、配额或错误码…</span>
+        </span>
+        <span class="kbd-chip" aria-hidden="true">⌘K</span>
+      </button>
+
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button type="button" class="lang-btn" id="lang-zh" data-lang="zh" aria-pressed="true">中文</button>
+        <button type="button" class="lang-btn" id="lang-en" data-lang="en" aria-pressed="false">EN</button>
+      </div>
+
+      <button type="button" class="theme-btn" id="theme-toggle-btn" aria-label="Switch color theme">
+        <span id="theme-icon" aria-hidden="true"></span>
+        <span class="theme-label" id="theme-label">浅色</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<div class="drawer-backdrop" id="drawer-backdrop"></div>
+
+<div class="shell">
+  <aside class="rail" id="nav-rail" aria-label="Section navigation"></aside>
+
+  <div class="workspace">
+    <main id="main-content" tabindex="-1"></main>
+    <footer class="site-footer" id="site-footer"></footer>
+  </div>
+</div>
+
+<dialog class="search-dialog" id="search-dialog" aria-labelledby="search-dialog-title">
+  <div class="search-modal-box">
+    <div class="search-modal-head">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
+      <label class="skip-link" for="search-input" id="search-dialog-title">检索脚本指南</label>
+      <input type="search" class="search-modal-input" id="search-input" autocomplete="off" spellcheck="false" placeholder="输入中文或英文关键词…">
+      <button type="button" class="btn" id="search-close-btn">Esc</button>
+    </div>
+    <div class="search-results" id="search-results" role="listbox"></div>
+    <div class="search-modal-foot">
+      <span id="search-count"></span>
+      <span id="search-hint-keys"></span>
+    </div>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="./data.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>
